@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.1
+
+- Instrucciones de instalación directa desde GitHub y transición a Packagist.
+- Prueba del registro del bundle en el contenedor de Symfony.
+
 ## 1.0.0
 
 - Primera versión estable del paquete Composer para PHP 8.3+.

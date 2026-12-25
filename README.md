@@ -4,7 +4,13 @@ SDK de Sentinel para PHP 8.3+ con cURL y mbstring. Compatible con Laravel 12 y 1
 
 ## Instalación con Composer
 
-Con el paquete indexado en Packagist o el repositorio de distribución configurado, ejecuta en tu aplicación:
+Cuando Packagist ya incluya el paquete, basta con el comando de instalación. Mientras se tramita el alta, configura primero el repositorio público una vez en la raíz de tu aplicación:
+
+```sh
+composer config repositories.sentinel vcs https://github.com/Esanweb-Digital/sentinel-php
+```
+
+Instala el SDK:
 
 ```sh
 composer require esanweb/sentinel-php
@@ -80,5 +86,7 @@ No se envían automáticamente argumentos de funciones, cabeceras, cuerpo HTTP, 
 composer show esanweb/sentinel-php
 composer update esanweb/sentinel-php
 ```
+
+Si usaste el repositorio VCS, conserva la entrada de `composer.json` para instalaciones reproducibles. Cuando el paquete esté en Packagist puedes retirarla con `composer config --unset repositories.sentinel` y ejecutar `composer update esanweb/sentinel-php`.
 
 Revisa los cambios de `composer.lock` y despliega con `composer install`. Para cambiar de versión mayor revisa primero [el historial](CHANGELOG.md). El transporte es síncrono, con 500 ms de conexión y un máximo total de 1500 ms. Un fallo de envío devuelve `false` y permite continuar al manejador de la aplicación.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Composer\InstalledVersions;
 use Esanweb\Sentinel\Client;
 use Esanweb\Sentinel\Laravel\SentinelServiceProvider;
+use Esanweb\Sentinel\SentinelBundle;
 use Esanweb\Sentinel\Symfony\ExceptionSubscriber;
 use Illuminate\Config\Repository;
 use Illuminate\Foundation\Application;
@@ -14,6 +15,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Console\Event\ConsoleErrorEvent;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
@@ -40,6 +42,18 @@ $app->instance(Client::class, $client);
 $handler = new Handler($app);
 $provider->boot($handler);
 $handler->report(new RuntimeException('laravel'));
+$container = new ContainerBuilder;
+$container->setParameter('kernel.environment', 'test');
+(new SentinelBundle)->build($container);
+if (! $container->getDefinition(ExceptionSubscriber::class)->hasTag('kernel.event_subscriber')
+    || ! $container->getDefinition(Client::class)->hasTag('kernel.reset')) {
+    throw new RuntimeException('Symfony bundle registration');
+}
+$container->getDefinition(ExceptionSubscriber::class)->setPublic(true);
+$container->compile();
+if (! $container->get(ExceptionSubscriber::class) instanceof ExceptionSubscriber) {
+    throw new RuntimeException('Symfony subscriber resolution');
+}
 $dispatcher = new EventDispatcher;
 $dispatcher->addSubscriber(new ExceptionSubscriber($client));
 $request = Request::create('https://shop.test/orders?secret=42', 'POST');
