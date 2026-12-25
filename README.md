@@ -1,55 +1,64 @@
-# esanweb/sentinel-php
+# Sentinel PHP SDK
 
-SDK de Sentinel para PHP 8.3+ con cURL y mbstring. Compatible con Laravel 12 y 13, Symfony 7.4 y 8.x y PHP sin framework.
+Send exceptions from PHP, Laravel, and Symfony applications to Sentinel. The SDK captures stack frames, chained exceptions, and the breadcrumbs you add before an error occurs.
 
-## Instalación con Composer
+Requires PHP 8.3 or later in the 8.x series, with the cURL and mbstring extensions.
 
-Cuando Packagist ya incluya el paquete, basta con el comando de instalación. Mientras se tramita el alta, configura primero el repositorio público una vez en la raíz de tu aplicación:
-
-```sh
-composer config repositories.sentinel vcs https://github.com/Esanweb-Digital/sentinel-php
-```
-
-Instala el SDK:
+## Installation
 
 ```sh
 composer require esanweb/sentinel-php
 ```
 
-En Sentinel genera una clave de **servidor** para el proyecto. Añade a las variables de entorno de la aplicación:
+## Configuration
+
+Create a **server API key** for your project in Sentinel. Set these environment variables in the application you want to monitor.
 
 ```dotenv
 SENTINEL_URL=https://sentinel.example.org
-SENTINEL_API_KEY=snt_live_REEMPLAZAR
+SENTINEL_API_KEY=snt_live_REPLACE_ME
 ```
 
-Usa la URL base, sin añadir la ruta de ingesta. Nunca incluyas una clave real en Git. Sin URL o clave, el SDK no enviará eventos. La revocación en Sentinel impide aceptar eventos futuros con esa clave.
+Use the base URL of your Sentinel instance. The SDK appends the event endpoint. Keep the key out of source control and browser code. Reporting stays off if either setting is missing.
 
-Opcionalmente define `SENTINEL_ENVIRONMENT=production` y `SENTINEL_RELEASE=1.2.3`. Por defecto se usa el entorno del framework. Si tienes configuración cacheada, actualízala y reinicia tus procesos persistentes.
+| Optional variable | Use |
+| --- | --- |
+| `SENTINEL_ENVIRONMENT` | Distinguish environments such as `staging` and `production`. Defaults to the framework environment. |
+| `SENTINEL_RELEASE` | Identify the application build that produced the error, such as a version or Git commit. |
 
-## Laravel 12 y 13
+Refresh cached configuration and restart long-running workers after changing these values.
 
-El proveedor se descubre mediante Composer y se conecta a `reportable`. Respeta las excepciones ignoradas por Laravel. Si has desactivado el descubrimiento, registra `Esanweb\Sentinel\Laravel\SentinelServiceProvider::class` en `bootstrap/providers.php`. Para probar en Tinker:
+## Laravel 12 and 13
+
+Laravel discovers the service provider automatically. The SDK listens to Laravel’s reporting pipeline and respects exceptions the framework ignores. If you have disabled package discovery, add `Esanweb\Sentinel\Laravel\SentinelServiceProvider::class` to `bootstrap/providers.php`.
+
+To verify the integration, run `php artisan tinker` and report a test exception.
 
 ```php
-report(new RuntimeException('Prueba desde Laravel'));
+report(new RuntimeException('Sentinel integration test'));
 ```
 
-Si la aplicación ya reporta la excepción, evita capturarla manualmente una segunda vez. Para mensajes de diagnóstico previos puedes inyectar `Esanweb\Sentinel\Client` y usar `breadcrumb`. El proveedor registra el cliente con ámbito de petición o trabajo.
+Open the project in Sentinel and check the issue list. Avoid calling `captureException()` separately for exceptions Laravel already reports.
 
-## Symfony 7.4 y 8.x
+## Symfony 7.4 and 8.x
 
-Symfony Flex registra el bundle y sus servicios al instalar el paquete. Si no usas Flex, añade una entrada al array de `config/bundles.php`:
+Symfony Flex enables the bundle automatically. Without Flex, add this entry to the array in `config/bundles.php`.
 
 ```php
 Esanweb\Sentinel\SentinelBundle::class => ['all' => true],
 ```
 
-El suscriptor observa `kernel.exception` y `console.error`. Si migras desde la integración manual 0.1, retira las definiciones anteriores de Client y ExceptionSubscriber en services.yaml al activar el bundle.
+The subscriber handles HTTP exceptions through `kernel.exception` and console errors through `console.error`. Verify registration with:
 
-Verifica el registro con `php bin/console debug:event-dispatcher kernel.exception`. En procesos persistentes limpia los breadcrumbs al finalizar cada unidad de trabajo.
+```sh
+php bin/console debug:event-dispatcher kernel.exception
+```
 
-## PHP sin framework y captura explícita
+Look for `Esanweb\Sentinel\Symfony\ExceptionSubscriber`. If you previously registered the client and subscriber manually, remove those service definitions when enabling the bundle.
+
+## Plain PHP
+
+Pass the URL and key to the client directly. You can also inject `Esanweb\Sentinel\Client` in Laravel or Symfony to capture handled exceptions.
 
 ```php
 use Esanweb\Sentinel\Client;
@@ -57,15 +66,16 @@ use Esanweb\Sentinel\Client;
 require __DIR__.'/vendor/autoload.php';
 
 $sentinel = new Client(
-    endpoint: getenv('SENTINEL_URL'),
-    apiKey: getenv('SENTINEL_API_KEY'),
+    endpoint: (string) getenv('SENTINEL_URL'),
+    apiKey: (string) getenv('SENTINEL_API_KEY'),
     environment: 'staging',
-    release: '1.0.0',
+    release: '1.2.3',
 );
 
-$sentinel->breadcrumb('Carrito confirmado', 'checkout');
+$sentinel->breadcrumb('Cart confirmed', 'checkout');
+
 try {
-    throw new RuntimeException('Prueba de integración');
+    throw new RuntimeException('Payment provider timed out');
 } catch (Throwable $error) {
     $sentinel->captureException($error, [
         'tags' => ['module' => 'checkout'],
@@ -74,19 +84,22 @@ try {
         'url' => '/checkout',
         'method' => 'POST',
     ]);
-    // Conserva aquí la política de errores de tu aplicación.
+    // Continue with your application's error handling.
 }
 ```
 
-No se envían automáticamente argumentos de funciones, cabeceras, cuerpo HTTP, cookies ni variables de entorno. Usa identificadores seudónimos. Los filtros no pueden reconocer todos los secretos contenidos en texto libre.
+If you reuse a client across jobs, call `clearBreadcrumbs()` between jobs to keep their context separate.
 
-## Actualizar
+## Privacy and delivery
+
+The SDK omits function arguments, request bodies, cookies, headers, and environment variables by default. It filters common credentials, but free-form messages and custom context can still contain sensitive data. Use pseudonymous user IDs and check what you send.
+
+Delivery is synchronous. The default transport allows 500 ms to connect and 1,500 ms total. If delivery fails, `captureException()` returns `false`. The client does not queue failed events for retry.
+
+## Updates
 
 ```sh
-composer show esanweb/sentinel-php
 composer update esanweb/sentinel-php
 ```
 
-Si usaste el repositorio VCS, conserva la entrada de `composer.json` para instalaciones reproducibles. Cuando el paquete esté en Packagist puedes retirarla con `composer config --unset repositories.sentinel` y ejecutar `composer update esanweb/sentinel-php`.
-
-Revisa los cambios de `composer.lock` y despliega con `composer install`. Para cambiar de versión mayor revisa primero [el historial](CHANGELOG.md). El transporte es síncrono, con 500 ms de conexión y un máximo total de 1500 ms. Un fallo de envío devuelve `false` y permite continuar al manejador de la aplicación.
+Review the [changelog](CHANGELOG.md) and commit your updated `composer.lock`. Deploy with `composer install`.

@@ -1,13 +1,18 @@
-# Cambios
+# Changelog
+
+## 1.0.2
+
+- Document installation directly from Packagist with a single Composer command.
+- Provide the public guide, configuration examples, and release notes in English.
 
 ## 1.0.1
 
-- Instrucciones de instalación directa desde GitHub y transición a Packagist.
-- Prueba del registro del bundle en el contenedor de Symfony.
+- Document direct installation from GitHub and migration to Packagist.
+- Test bundle registration in the Symfony dependency injection container.
 
 ## 1.0.0
 
-- Primera versión estable del paquete Composer para PHP 8.3+.
-- Descubrimiento del proveedor Laravel y del bundle de Symfony Flex.
-- Captura de excepciones, actividad previa, contexto y filtrado de credenciales.
-- La configuración anterior de Symfony mediante servicios manuales se puede retirar al activar el bundle.
+- Release the first stable Composer package for PHP 8.3+.
+- Register the Laravel provider and Symfony Flex bundle automatically.
+- Capture exceptions, breadcrumbs, and execution context with credential filtering.
+- Replace the manual Symfony service definitions from 0.1 with the bundle.
