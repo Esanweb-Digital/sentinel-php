@@ -1,0 +1,4 @@
+/vendor/
+/composer.lock
+/tests/integration/vendor/
+/tests/integration/composer.lock

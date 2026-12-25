@@ -1,0 +1,18 @@
+{
+    "name": "esanweb/sentinel-smoke",
+    "type": "project",
+    "license": "proprietary",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "require": {
+        "esanweb/sentinel-php": "@dev",
+        "laravel/framework": "^12.0 || ^13.0"
+    }
+}

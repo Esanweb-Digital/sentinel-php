@@ -1,0 +1,38 @@
+{
+    "name": "esanweb/sentinel-php",
+    "description": "Sentinel exception reporting for PHP, Laravel and Symfony",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "ext-curl": "*",
+        "ext-mbstring": "*"
+    },
+    "suggest": {
+        "laravel/framework": "Automatic integration with Laravel 12 or 13",
+        "symfony/http-kernel": "Symfony kernel.exception subscriber (7.4 / 8.x)",
+        "symfony/console": "Symfony console.error subscriber",
+        "symfony/framework-bundle": "Symfony bundle for automatic service registration (7.4 / 8.x)"
+    },
+    "autoload": {
+        "psr-4": {
+            "Esanweb\\Sentinel\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Esanweb\\Sentinel\\Laravel\\SentinelServiceProvider"
+            ]
+        }
+    },
+    "keywords": [
+        "sentinel",
+        "error-monitoring",
+        "laravel",
+        "symfony"
+    ],
+    "scripts": {
+        "test": "@php tests/run.php"
+    }
+}

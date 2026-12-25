@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+use Composer\InstalledVersions;
+use Esanweb\Sentinel\Client;
+use Esanweb\Sentinel\Laravel\SentinelServiceProvider;
+use Esanweb\Sentinel\Symfony\ExceptionSubscriber;
+use Illuminate\Config\Repository;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Exceptions\Handler;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Symfony\Component\Console\Event\ConsoleErrorEvent;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\HttpKernel;
+
+require __DIR__.'/vendor/autoload.php';
+
+$events = [];
+$client = new Client('https://sentinel.test', 'snt_live_test', transport: function ($json) use (&$events) {
+    $events[] = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+    return true;
+});
+$app = new Application(__DIR__);
+$app->instance('config', new Repository(['sentinel' => ['key' => 'demo']]));
+$app->instance(LoggerInterface::class, new NullLogger);
+$provider = new SentinelServiceProvider($app);
+$provider->register();
+if (! $app->make(Client::class) instanceof Client) {
+    throw new RuntimeException('Laravel client binding');
+}
+$app->instance(Client::class, $client);
+$handler = new Handler($app);
+$provider->boot($handler);
+$handler->report(new RuntimeException('laravel'));
+$dispatcher = new EventDispatcher;
+$dispatcher->addSubscriber(new ExceptionSubscriber($client));
+$request = Request::create('https://shop.test/orders?secret=42', 'POST');
+$kernel = new HttpKernel($dispatcher, new ControllerResolver);
+$dispatcher->dispatch(new ExceptionEvent($kernel, $request, 1, new RuntimeException('symfony')), 'kernel.exception');
+$dispatcher->dispatch(new ConsoleErrorEvent(new ArrayInput([]), new NullOutput, new Error('console')), 'console.error');
+if (array_column($events, 'message') !== ['laravel', 'symfony', 'console'] || $events[1]['url'] !== '/orders' || $events[1]['method'] !== 'POST') {
+    throw new RuntimeException('Framework adapters');
+}
+echo 'Integration OK · Laravel '.Application::VERSION.' · Symfony '.InstalledVersions::getPrettyVersion('symfony/http-kernel').PHP_EOL;
