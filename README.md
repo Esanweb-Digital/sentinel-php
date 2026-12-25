@@ -28,11 +28,29 @@ Use the base URL of your Sentinel instance. The SDK appends the event endpoint. 
 
 Refresh cached configuration and restart long-running workers after changing these values.
 
+## Send a test alert
+
+Run the command for your application from its project root. Available since SDK 1.1.0.
+
+| Application | Command |
+| --- | --- |
+| Laravel | `php artisan sentinel:test` |
+| Symfony | `php bin/console sentinel:test` |
+| Plain PHP | `vendor/bin/sentinel-test` |
+
+For plain PHP, export the environment variables in the shell first. The standalone command does not read a framework's dotenv files. On Windows use `vendor\\bin\\sentinel-test.bat`.
+
+Each run creates a **real issue** with a unique fingerprint, so even channels configured for new issues only can receive a notification. Use a test environment and controlled destinations when appropriate.
+
+A successful command exits with code 0 and prints a search reference such as `Sentinel test 52d728c2a15b` and an event UUID. Find the reference in Sentinel and check your email or Slack channel separately. The receipt confirms ingestion. Notifications run asynchronously and follow the project's channel settings.
+
+A failed test exits with code 1. For HTTP 401, check the key and tenant status. For HTTP 403, confirm you have a server key. For connection failures, check that the application can reach the Sentinel base URL. A timeout may occur after the server received the event, so check the issue list before retrying.
+
 ## Laravel 12 and 13
 
 Laravel discovers the service provider automatically. The SDK listens to Laravel’s reporting pipeline and respects exceptions the framework ignores. If you have disabled package discovery, add `Esanweb\Sentinel\Laravel\SentinelServiceProvider::class` to `bootstrap/providers.php`.
 
-To verify the integration, run `php artisan tinker` and report a test exception.
+To check the framework’s exception handling path as well, run this in `php artisan tinker`.
 
 ```php
 report(new RuntimeException('Sentinel integration test'));

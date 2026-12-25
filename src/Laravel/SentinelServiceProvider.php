@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Esanweb\Sentinel\Laravel;
 
 use Esanweb\Sentinel\Client;
+use Esanweb\Sentinel\TestCommand;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -24,6 +25,10 @@ final class SentinelServiceProvider extends ServiceProvider
 
     public function boot(ExceptionHandler $handler): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([TestCommand::class]);
+        }
+
         if (! method_exists($handler, 'reportable')) {
             return;
         }

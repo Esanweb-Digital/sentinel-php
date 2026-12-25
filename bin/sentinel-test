@@ -1,0 +1,21 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Esanweb\Sentinel\Client;
+
+require_once __DIR__.'/../src/Client.php';
+
+$client = new Client(
+    (string) getenv('SENTINEL_URL'),
+    (string) getenv('SENTINEL_API_KEY'),
+    getenv('SENTINEL_ENVIRONMENT') ?: 'production',
+    getenv('SENTINEL_RELEASE') ?: null,
+);
+try {
+    fwrite(STDOUT, $client->sendTestAlert().PHP_EOL);
+} catch (RuntimeException $error) {
+    fwrite(STDERR, $error->getMessage().PHP_EOL);
+    exit(1);
+}

@@ -31,4 +31,16 @@ $client->clearBreadcrumbs();
 check($client->captureException(new Error('')) && $events[1]['message'] === 'Error' && ! $events[1]['breadcrumbs'], 'errors');
 check(! (new Client('https://sentinel.test', 'test', transport: fn () => throw new Exception('offline')))->captureException($error), 'offline');
 check(! (new Client('', ''))->captureException($error), 'disabled');
+$first = $client->sendTestAlert();
+$second = $client->sendTestAlert();
+check($first !== $second && $events[2]['fingerprint'] !== $events[3]['fingerprint'], 'unique alert');
+check($events[2]['tags']['sentinel_test'] === 'true' && str_contains($first, $events[2]['message']), 'search reference');
+foreach ([new Client('', ''), new Client('https://test.invalid', 'snt_web_demo'), new Client('https://test.invalid', 'snt_live_demo', transport: fn () => false)] as $invalid) {
+    try {
+        $invalid->sendTestAlert();
+        throw new LogicException('Expected test failure');
+    } catch (RuntimeException $error) {
+        check(! str_contains($error->getMessage(), 'snt_'), 'no key in CLI output');
+    }
+}
 echo 'PHP SDK OK '.PHP_VERSION.PHP_EOL;

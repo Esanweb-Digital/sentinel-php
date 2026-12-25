@@ -2,6 +2,7 @@
     "name": "esanweb/sentinel-php",
     "description": "Sentinel exception reporting for PHP, Laravel and Symfony",
     "type": "library",
+    "bin": ["bin/sentinel-test"],
     "license": "proprietary",
     "require": {
         "php": "^8.3",

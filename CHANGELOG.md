@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Add `sentinel:test` for Laravel and Symfony and `vendor/bin/sentinel-test` for plain PHP.
+- Create a fresh issue per test and report the event receipt or a safe diagnostic without printing credentials.
+
 ## 1.0.2
 
 - Document installation directly from Packagist with a single Composer command.

@@ -5,11 +5,48 @@ declare(strict_types=1);
 namespace Esanweb\Sentinel;
 
 use Closure;
+use RuntimeException;
 use Throwable;
 
 final class Client
 {
-    public const VERSION = '1.0.2';
+    public const VERSION = '1.1.0';
+
+    private ?int $lastStatus = null;
+
+    private ?string $receipt = null;
+
+    /** Send through the normal ingestion path. A new fingerprint exercises first-event alerts. */
+    public function sendTestAlert(): string
+    {
+        if (! trim($this->endpoint) || ! trim($this->apiKey)) {
+            throw new RuntimeException('Set SENTINEL_URL and SENTINEL_API_KEY before running the test.');
+        }
+        if (str_starts_with($this->apiKey, 'snt_web_')) {
+            throw new RuntimeException('Use a server API key, not a browser key.');
+        }
+        $reference = 'Sentinel test '.bin2hex(random_bytes(6));
+        $this->lastStatus = null;
+        $this->receipt = null;
+        $sent = $this->captureException(new RuntimeException($reference), [
+            'fingerprint' => $reference,
+            'tags' => ['sentinel_test' => 'true'],
+        ]);
+        if (! $sent || (! $this->transport && ! $this->receipt)) {
+            $reason = match ($this->lastStatus) {
+                401 => 'HTTP 401. Check the key, revocation status and tenant access.',
+                403 => 'HTTP 403. Check the key type and Origin header.',
+                422 => 'HTTP 422. Check the environment and release values.',
+                null, 0 => 'Check SENTINEL_URL, network connectivity and TLS.',
+                default => 'HTTP '.$this->lastStatus.'. Check that SENTINEL_URL points to the Sentinel base URL.',
+            };
+            throw new RuntimeException('Sentinel did not confirm the event. '.$reason);
+        }
+
+        return 'Sentinel accepted the event. Search for "'.$reference.'".'
+            .($this->receipt ? ' Event ID '.$this->receipt.'.' : '')
+            .' Check matching email or Slack channels separately for delivery.';
+    }
 
     private bool $sending = false;
 
@@ -117,10 +154,15 @@ final class Client
             CURLOPT_CONNECTTIMEOUT_MS => 500, CURLOPT_TIMEOUT_MS => 1500,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer '.$this->apiKey],
         ]);
-        if (curl_exec($curl) === false) {
+        $response = curl_exec($curl);
+        $this->lastStatus = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        if (! is_string($response)) {
             return false;
         }
 
-        return in_array(curl_getinfo($curl, CURLINFO_RESPONSE_CODE), [200, 201], true);
+        $id = json_decode($response, true)['event_id'] ?? null;
+        $this->receipt = is_string($id) && preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $id) ? $id : null;
+
+        return in_array($this->lastStatus, [200, 201], true);
     }
 }
